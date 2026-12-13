@@ -1,9 +1,39 @@
 #!/usr/bin/env bash
 set -e
 
+usage() {
+  cat <<EOF
+Usage: $(basename "$0") [OPTIONS]
+
+Symlink dotfiles and install mise runtimes (Dev Containers / Codespaces).
+
+Options:
+  --no-pause   Skip interactive pauses between steps (same as PAUSE_TIMEOUT=0)
+  -h, --help   Show this help message
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --no-pause)
+      PAUSE_TIMEOUT=0
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "⚠️  Unknown option: $1" >&2
+      usage >&2
+      exit 1
+      ;;
+  esac
+done
+
 pause_step() {
   local message="${1:-the next step}"
-  local timeout="${PAUSE_TIMEOUT:-15}"
+  local timeout="${PAUSE_TIMEOUT:-10}"
 
   if [[ "$timeout" -le 0 ]] || [[ -n "${CI:-}" ]]; then
     return 0

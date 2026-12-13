@@ -19,7 +19,7 @@ brew "eza"                     # Modern ls replacement with git status & tree vi
 brew "fd"                      # Fast, user-friendly find alternative
 brew "jq"                      # Lightweight command-line JSON processor
 brew "ripgrep"                 # Extremely fast recursive regex search (grep)
-brew "tldr"                    # Simplified, practical alternative to man pages
+brew "tlrc"                    # Official Rust tldr client (provides tldr command)
 
 # ==============================================================================
 # Git & Version Control

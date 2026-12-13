@@ -3,6 +3,9 @@
 # Managed via Homebrew on macOS
 # ==============================================================================
 
+# Containers
+cask "docker-desktop"                # Docker
+
 # Productivity & GUI Applications
 cask "jetbrains-toolbox"             # JetBrains IDE manager (IntelliJ, WebStorm, etc.)
 cask "ghostty"                       # Fast, cross-platform GPU terminal
