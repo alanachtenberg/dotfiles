@@ -7,6 +7,7 @@ export HOME="$scratch/home"
 mkdir "$HOME"
 git config --file "$HOME/.gitconfig" user.name "Local User"
 ./install.sh --link-only --headless
+[[ -L "$HOME/CHEATSHEET.md" && "$HOME/CHEATSHEET.md" -ef cheatsheet/CHEATSHEET.md ]]
 [[ -L "$HOME/.gitconfig" && ! -L "$HOME/.config/nvim" && -L "$HOME/.config/nvim/init.lua" ]]
 [[ ! -e "$HOME/.config/ghostty" ]]
 ./install.sh --link-only
@@ -17,14 +18,35 @@ export HOME="$scratch/existing"
 mkdir "$HOME"
 echo '# original' > "$HOME/.gitconfig"
 echo '# local' > "$HOME/.gitconfig.local"
-touch "$HOME/.zshrc"
+echo '# custom' > "$HOME/.zshrc"
+echo '# local shell' > "$HOME/.zshrc.local"
+mkdir "$HOME/.config"
+touch "$HOME/.config/starship.toml"
 if ./install.sh --link-only; then
-  echo "Expected .zshrc conflict" >&2
+  echo "Expected starship.toml conflict" >&2
   exit 1
 fi
 grep -Fx '# original' "$HOME/.gitconfig"
-mv "$HOME/.zshrc" "$HOME/.zshrc.saved"
+grep -Fx '# custom' "$HOME/.zshrc"
+mv "$HOME/.config/starship.toml" "$HOME/starship.saved"
 ./install.sh --link-only
 [[ -L "$HOME/.gitconfig" ]]
 grep -Fx '# original' "$HOME"/.gitconfig.backup.*
 grep -Fx '# local' "$HOME/.gitconfig.local"
+
+[[ -L "$HOME/.zshrc" ]]
+grep -Fx '# custom' "$HOME"/.zshrc.backup.*
+grep -Fx '# local shell' "$HOME/.zshrc.local"
+unlink "$HOME/.zshrc"
+echo '# custom' > "$HOME/.zshrc"
+./install.sh --link-only
+./install.sh --link-only
+backups=("$HOME"/.zshrc.backup.*)
+[[ ${#backups[@]} == 1 && -L "$HOME/.zshrc" ]]
+
+export HOME="$scratch/identical"
+mkdir "$HOME"
+cp zsh/.zshrc "$HOME/.zshrc"
+./install.sh --link-only
+[[ -L "$HOME/.zshrc" ]]
+! compgen -G "$HOME/.zshrc.backup.*" >/dev/null || exit 1

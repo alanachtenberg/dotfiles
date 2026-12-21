@@ -34,3 +34,11 @@ echo keep > dotfiles/local
 [[ -f dotfiles/local ]]
 git -C dotfiles remote set-url origin https://example.org/unrelated
 if bash -c "$launcher"; then exit 1; fi
+
+# Help and platform routing must work before any packages are installed.
+cd "$scratch/source"
+[[ $(./install.sh -h) == "$(./install.sh --help)" ]]
+[[ $(./install.sh -h) == *--skip-docker* ]]
+[[ $(./install.sh --headless --skip-docker --no-pause) == 'install-linux.sh --headless --skip-docker --no-pause' ]]
+[[ $(OS_TEST=Darwin ./install.sh --skip-docker) == 'install-macos.sh --skip-docker' ]]
+if ./install.sh --link-only --skip-docker; then exit 1; fi

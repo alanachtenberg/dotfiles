@@ -18,7 +18,7 @@ Please refer to the official JetBrains documentation for the latest installation
 
 ## 2. Ghostty Terminal
 
-`./scripts/install-linux-apps.sh` installs Ghostty automatically on Fedora (via COPR) and Ubuntu (via `apt` or PPA). If you need to install it manually:
+`./scripts/install-linux-apps.sh` installs Ghostty automatically on Fedora (via COPR) and Ubuntu (via `apt` or PPA). On Debian it only tries the distribution package and skips the Ubuntu PPA. If you need to install it manually:
 
 ### Fedora (`dnf5` + COPR)
 ```bash

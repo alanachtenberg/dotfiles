@@ -7,14 +7,19 @@ Usage: $(basename "$0") [OPTIONS]
 
 Set up macOS environment via Homebrew and GNU Stow.
 
+Also installs packages from ~/.Brewfile.local if present.
+
 Options:
+  --skip-docker  Skip Docker installation and configuration
   --no-pause   Skip interactive pauses between steps (same as PAUSE_TIMEOUT=0)
   -h, --help   Show this help message
 EOF
 }
 
+SKIP_DOCKER=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --skip-docker) SKIP_DOCKER=1; shift ;;
     --no-pause)
       PAUSE_TIMEOUT=0
       shift
@@ -78,18 +83,8 @@ fi
 pause_step "Step 2: CLI tools installation via Brewfile"
 
 # 2. Install all CLI tools via Homebrew
-echo "📦 Running brew bundle for CLI tools..."
-brew bundle --file="./Brewfile"
-
-pause_step "Step 3: macOS applications via Brewfile.macos"
-
-# 3. Install macOS-only GUI applications and casks
-if [[ -f "./Brewfile.macos" ]]; then
-  echo "🖥️  Running brew bundle for macOS applications..."
-  brew bundle --file="./Brewfile.macos"
-else
-  echo "ℹ️  Brewfile.macos not found; skipping macOS applications."
-fi
+source ./scripts/brew-bundle.sh
+install_brew_bundles macos
 
 pause_step "Step 4: Symlinking configuration files"
 

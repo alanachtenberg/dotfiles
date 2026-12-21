@@ -6,22 +6,42 @@ fail() { echo "$*" >&2; exit 1; }
 mode=auto
 headless=false
 pause=true
+skip_docker=false
 for arg in "$@"; do
   case "$arg" in
     --link-only|--devcontainer)
       [[ "$mode" == auto ]] || fail "Choose one installation mode."
       mode=$arg ;;
     --headless) headless=true ;;
+    --skip-docker) skip_docker=true ;;
     --no-pause) pause=false ;;
     -h|--help)
       cat <<'HELP'
-Usage: ./install.sh [--headless] [--devcontainer | --link-only] [--no-pause]
+Usage: ./install.sh [options]
 
-By default, install for Linux or macOS. Codespaces defaults to --devcontainer.
-  --headless      Skip Linux desktop packages, fonts and Ghostty links
-  --devcontainer  Link dotfiles and run mise if available
-  --link-only     Only link dotfiles with GNU Stow
-  --no-pause      Skip pauses between installation steps
+Install tools, link dotfiles and set up runtimes on Linux or macOS.
+Codespaces defaults to --devcontainer.
+
+Modes (choose one):
+  --devcontainer  Link dotfiles and install runtimes if mise is available.
+  --link-only     Only link dotfiles. Both lightweight modes require GNU Stow.
+
+Options:
+  --headless      Skip Linux desktop apps, fonts and Ghostty links.
+                  With --link-only, skip the Ghostty links.
+  --skip-docker   Skip Docker Engine or Desktop, Compose, Buildx and LazyDocker.
+                  Leave existing Docker installs and group membership alone.
+                  Only applies to Linux and macOS package installs.
+  --no-pause      Skip timed pauses. Other prompts may still appear.
+  -h, --help      Show this help and exit.
+
+Linux and macOS package installs also run ~/.Brewfile.local if it exists.
+
+Examples:
+  ./install.sh                              Install for this machine
+  ./install.sh --skip-docker                Desktop without Docker
+  ./install.sh --headless --skip-docker --no-pause
+  ./install.sh --link-only --headless       Refresh links on a server
 HELP
       exit 0 ;;
     *) fail "Unknown option: $arg. Run ./install.sh --help." ;;
@@ -47,6 +67,12 @@ if $headless; then
   case "$script" in
     install-linux|link-dotfiles) set -- --headless ;;
     *) fail "--headless requires Linux installation or --link-only." ;;
+  esac
+fi
+if $skip_docker; then
+  case "$script" in
+    install-linux|install-macos) set -- "$@" --skip-docker ;;
+    *) fail "--skip-docker is unnecessary with --link-only or --devcontainer. Omit it." ;;
   esac
 fi
 if ! $pause && [[ "$script" != link-dotfiles ]]; then

@@ -8,11 +8,13 @@ Usage: $(basename "$0") [OPTIONS]
 Install Linux apps and system packages (Ghostty, Docker) via dnf or apt.
 
 Options:
+  --skip-docker  Skip Docker installation and configuration
   --headless   Skip desktop/GUI apps (Ghostty, JetBrains Toolbox notice)
   -h, --help   Show this help message
 EOF
 }
 
+SKIP_DOCKER=0
 HEADLESS="${HEADLESS:-0}"
 case "$HEADLESS" in
   1|true|TRUE|yes|YES) HEADLESS=1 ;;
@@ -22,6 +24,7 @@ esac
 parse_args() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
+      --skip-docker) SKIP_DOCKER=1; shift ;;
       --headless)
         HEADLESS=1
         shift
@@ -57,20 +60,20 @@ install_ghostty_fedora() {
 
   if dnf list --available ghostty &>/dev/null; then
     echo "📦 Installing Ghostty via dnf..."
-    sudo dnf install -y ghostty
+    sudo dnf install -y ghostty || return 1
     return 0
   fi
 
   if ! dnf copr --help &>/dev/null; then
     echo "📦 Installing dnf5 COPR plugin..."
-    sudo dnf install -y 'dnf5-command(copr)'
+    sudo dnf install -y 'dnf5-command(copr)' || return 1
   fi
 
   local enabled_repos
   enabled_repos="$(dnf repo list --enabled 2>/dev/null || true)"
   if ! grep -qE "scottames[:/-]ghostty" <<< "$enabled_repos"; then
     echo "📦 Enabling Ghostty COPR repository (scottames/ghostty)..."
-    sudo dnf copr enable -y scottames/ghostty
+    sudo dnf copr enable -y scottames/ghostty || return 1
   fi
 
   echo "📦 Installing Ghostty via dnf..."
@@ -79,14 +82,14 @@ install_ghostty_fedora() {
 
 install_ghostty_debian() {
   echo "🔄 Updating apt package list..."
-  sudo apt-get update
+  sudo apt-get update || return 1
 
   if command -v ghostty &>/dev/null; then
     echo "✅ Ghostty is already installed."
   elif apt-cache show ghostty &>/dev/null; then
     echo "📦 Installing Ghostty via apt..."
-    sudo apt-get install -y ghostty
-  elif command -v add-apt-repository &>/dev/null; then
+    sudo apt-get install -y ghostty || return 1
+  elif [[ "$docker_distro" == ubuntu ]] && command -v add-apt-repository &>/dev/null; then
     if ! grep -q -s -r "mkasberg/ghostty-ubuntu" /etc/apt/sources.list* 2>/dev/null; then
       echo "📦 Adding Ghostty community PPA..."
       sudo add-apt-repository -y ppa:mkasberg/ghostty-ubuntu || true
@@ -141,7 +144,11 @@ install_docker_fedora() {
       docker-ce-cli \
       containerd.io \
       docker-buildx-plugin \
-      docker-compose-plugin
+      docker-compose-plugin || {
+        local status=$?
+        echo "Docker installation failed. Check the DNF error above and Fedora release support at https://docs.docker.com/engine/install/fedora/" >&2
+        return "$status"
+      }
   fi
 
   configure_docker_linux
@@ -151,55 +158,18 @@ install_docker_debian() {
   if command -v docker &>/dev/null && docker compose version &>/dev/null; then
     echo "✅ Docker is already installed."
   else
-    local distro_id=""
-    local codename=""
-    if [[ -r /etc/os-release ]]; then
-      # shellcheck disable=SC1091
-      . /etc/os-release
-      distro_id="${ID:-}"
-      if [[ "$distro_id" == "ubuntu" ]]; then
-        codename="${UBUNTU_CODENAME:-${VERSION_CODENAME:-}}"
-      elif [[ "$distro_id" == "debian" ]]; then
-        codename="${VERSION_CODENAME:-}"
-      elif [[ -n "${UBUNTU_CODENAME:-}" ]]; then
-        distro_id="ubuntu"
-        codename="$UBUNTU_CODENAME"
-      elif [[ "${ID_LIKE:-}" == *ubuntu* ]]; then
-        distro_id="ubuntu"
-        codename="${VERSION_CODENAME:-}"
-      elif [[ "${ID_LIKE:-}" == *debian* ]]; then
-        distro_id="debian"
-        codename="${VERSION_CODENAME:-}"
-      fi
-    fi
-
-    if [[ "$distro_id" != "ubuntu" && "$distro_id" != "debian" ]] || [[ -z "$codename" ]]; then
-      echo "⚠️  Could not determine Ubuntu/Debian codename for Docker repo. See https://docs.docker.com/engine/install/"
-      return 1
-    fi
-
     sudo apt-get update
     sudo apt-get install -y ca-certificates curl
 
     if [[ ! -f "/etc/apt/keyrings/docker.asc" ]]; then
       echo "📦 Adding Docker GPG key..."
       sudo install -m 0755 -d /etc/apt/keyrings
-      sudo curl -fsSL "https://download.docker.com/linux/${distro_id}/gpg" -o /etc/apt/keyrings/docker.asc
+      sudo curl -fsSL "https://download.docker.com/linux/${docker_distro}/gpg" -o /etc/apt/keyrings/docker.asc
       sudo chmod a+r /etc/apt/keyrings/docker.asc
     fi
 
-    if [[ ! -f "/etc/apt/sources.list.d/docker.sources" ]]; then
-      echo "📦 Adding Docker repo (${distro_id}/${codename})..."
-      sudo tee /etc/apt/sources.list.d/docker.sources >/dev/null <<EOF
-Types: deb
-URIs: https://download.docker.com/linux/${distro_id}
-Suites: ${codename}
-Components: stable
-Architectures: $(dpkg --print-architecture)
-Signed-By: /etc/apt/keyrings/docker.asc
-EOF
-      sudo apt-get update
-    fi
+    sync_docker_source create
+    sudo apt-get update
 
     echo "📦 Installing Docker via apt..."
     sudo apt-get install -y \
@@ -228,6 +198,12 @@ if [[ -z "$PKG_MANAGER" ]]; then
   exit 1
 fi
 
+if [[ "$PKG_MANAGER" == apt ]]; then
+  source ./scripts/docker-apt.sh
+  docker_apt_release
+  if (( ! SKIP_DOCKER )); then sync_docker_source refresh; fi
+fi
+
 # ==============================================================================
 # 1. Terminal: Ghostty
 # ==============================================================================
@@ -236,10 +212,10 @@ if (( HEADLESS )); then
 else
   case "$PKG_MANAGER" in
     dnf)
-      install_ghostty_fedora
+      install_ghostty_fedora || echo "⚠️  Ghostty setup failed. Continuing." >&2
       ;;
     apt)
-      install_ghostty_debian
+      install_ghostty_debian || echo "⚠️  Ghostty setup failed. Continuing." >&2
       ;;
   esac
 fi
@@ -247,14 +223,13 @@ fi
 # ==============================================================================
 # 2. Containers: Docker
 # ==============================================================================
-case "$PKG_MANAGER" in
-  dnf)
-    install_docker_fedora
-    ;;
-  apt)
-    install_docker_debian
-    ;;
-esac
+if (( SKIP_DOCKER )); then
+  echo "Skipping Docker installation and configuration."
+elif [[ "$PKG_MANAGER" == dnf ]]; then
+  install_docker_fedora
+else
+  install_docker_debian
+fi
 
 # ==============================================================================
 # 3. Productivity: JetBrains Toolbox

@@ -54,6 +54,7 @@ command -v mise     &>/dev/null && eval "$(mise activate zsh)"
 # ==============================================================================
 alias l="eza --icons"
 alias ll="eza -la --icons --git"
+alias cheat='bat --style=plain --paging=always "$HOME/CHEATSHEET.md"'
 
 # Intentionally left unaliased to maintain broad script, pipeline, and AI agent compatibility:
 # alias cat="bat"

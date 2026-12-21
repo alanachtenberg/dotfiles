@@ -7,13 +7,17 @@ Usage: $(basename "$0") [OPTIONS]
 
 Set up Linux environment (Fedora dnf5 or Debian/Ubuntu apt).
 
+Also installs packages from ~/.Brewfile.local if present.
+
 Options:
+  --skip-docker  Skip Docker installation and configuration
   --headless   Skip desktop/GUI packages, fonts, and Ghostty config
   --no-pause   Skip interactive pauses between steps (same as PAUSE_TIMEOUT=0)
   -h, --help   Show this help message
 EOF
 }
 
+SKIP_DOCKER=0
 HEADLESS="${HEADLESS:-0}"
 case "$HEADLESS" in
   1|true|TRUE|yes|YES) HEADLESS=1 ;;
@@ -23,6 +27,7 @@ esac
 parse_args() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
+      --skip-docker) SKIP_DOCKER=1; shift ;;
       --headless)
         HEADLESS=1
         shift
@@ -94,6 +99,11 @@ install_fedora_deps() {
 
 install_debian_deps() {
   echo "📦 Installing system dependencies via apt (Debian/Ubuntu)..."
+  if (( ! SKIP_DOCKER )); then
+    source ./scripts/docker-apt.sh
+    docker_apt_release
+    sync_docker_source refresh
+  fi
   sudo apt-get update
 
   local pkgs=(
@@ -159,22 +169,42 @@ fi
 pause_step "Step 3: Running brew bundle"
 
 # 3. Install packages via Homebrew bundle
-echo "📦 Running brew bundle..."
-if (( HEADLESS )); then
-  HOMEBREW_BUNDLE_CASK_SKIP="${HOMEBREW_BUNDLE_CASK_SKIP:+${HOMEBREW_BUNDLE_CASK_SKIP} }font-jetbrains-mono-nerd-font" \
-    brew bundle --file="./Brewfile"
-else
-  brew bundle --file="./Brewfile"
-fi
+source ./scripts/brew-bundle.sh
+install_brew_bundles linux
 
 pause_step "Step 4: Symlinking configuration files"
 
 # 4. Symlink configuration files
 ./scripts/link-dotfiles.sh ${SUBSCRIPT_ARGS[@]+"${SUBSCRIPT_ARGS[@]}"}
 
-pause_step "Step 5: Installing default runtimes via mise"
+pause_step "Step 5: Configuring default shell to zsh"
 
-# 5. Install default runtimes via mise (Node LTS, pnpm, Python)
+# Configure the shell before unrelated runtime or app installs can fail.
+target_user=$(id -un)
+zsh_bin=$(PATH=/usr/bin:/bin command -v zsh)
+login_shell() {
+  getent passwd "$target_user" | cut -d: -f7
+}
+
+if [[ ! "$(login_shell)" -ef "$zsh_bin" ]]; then
+  if ! grep -Fxq "$zsh_bin" /etc/shells; then
+    echo "$zsh_bin" | sudo tee -a /etc/shells >/dev/null
+  fi
+  if usermod_bin=$(PATH="$PATH:/usr/sbin:/sbin" command -v usermod); then
+    sudo "$usermod_bin" -s "$zsh_bin" "$target_user"
+  elif command -v chsh >/dev/null; then
+    chsh -s "$zsh_bin" "$target_user"
+  fi
+  if [[ ! "$(login_shell)" -ef "$zsh_bin" ]]; then
+    echo "Could not set the login shell. Run: sudo usermod -s $zsh_bin $target_user" >&2
+    exit 1
+  fi
+fi
+echo "✅ Login shell for $target_user is $(login_shell)."
+
+pause_step "Step 6: Installing default runtimes via mise"
+
+# 6. Install default runtimes via mise (Node LTS, pnpm, Python)
 if command -v mise &>/dev/null; then
   echo "📦 Installing default runtimes via mise..."
   mise install
@@ -182,53 +212,11 @@ else
   echo "ℹ️  mise is not installed or not in PATH; skipping runtime installation."
 fi
 
-pause_step "Step 6: Installing Linux apps & packages"
+pause_step "Step 7: Installing Linux apps & packages"
 
-# 6. Install Linux apps & packages (via dnf or apt)
-if [[ -f "./scripts/install-linux-apps.sh" ]]; then
-  echo "📦 Installing Linux apps & packages via ${PKG_MANAGER}..."
-  ./scripts/install-linux-apps.sh ${SUBSCRIPT_ARGS[@]+"${SUBSCRIPT_ARGS[@]}"} || echo "⚠️  Some apps/packages could not be installed automatically; re-run ./scripts/install-linux-apps.sh manually if needed."
-else
-  echo "ℹ️  install-linux-apps.sh not found; skipping Linux apps & packages."
-fi
+# 7. Install Linux apps & packages (via dnf or apt)
+echo "📦 Installing Linux apps & packages via ${PKG_MANAGER}..."
+if (( SKIP_DOCKER )); then SUBSCRIPT_ARGS+=(--skip-docker); fi
+./scripts/install-linux-apps.sh ${SUBSCRIPT_ARGS[@]+"${SUBSCRIPT_ARGS[@]}"}
 
-pause_step "Step 7: Configuring default shell to zsh"
-
-# 7. Set default shell to Zsh if not already configured in user database
-TARGET_USER="${USER:-$(id -un)}"
-USER_LOGIN_SHELL="$(getent passwd "$TARGET_USER" 2>/dev/null | cut -d: -f7 || true)"
-if [[ -z "$USER_LOGIN_SHELL" ]]; then
-  USER_LOGIN_SHELL="${SHELL:-}"
-fi
-
-if [[ "$(basename "${USER_LOGIN_SHELL:-}")" != "zsh" ]]; then
-  echo "🐚 Setting default shell to zsh..."
-  ZSH_BIN="$(command -v zsh || true)"
-  if [[ -z "$ZSH_BIN" ]]; then
-    echo "⚠️  zsh not found in PATH; skipping default shell change."
-  else
-    if ! grep -q -F -x "$ZSH_BIN" /etc/shells 2>/dev/null; then
-      echo "$ZSH_BIN" | sudo tee -a /etc/shells >/dev/null
-    fi
-    if PATH="$PATH:/usr/sbin:/sbin" command -v usermod &>/dev/null; then
-      if sudo usermod -s "$ZSH_BIN" "$TARGET_USER"; then
-        echo "✅ Default shell changed to $ZSH_BIN."
-      else
-        echo "⚠️  Failed to change default shell via usermod. Run manually: sudo usermod -s $ZSH_BIN $TARGET_USER"
-      fi
-    elif command -v chsh &>/dev/null; then
-      if chsh -s "$ZSH_BIN" "$TARGET_USER"; then
-        echo "✅ Default shell changed to $ZSH_BIN."
-      else
-        echo "⚠️  Failed to change default shell via chsh. Run manually: chsh -s $ZSH_BIN"
-      fi
-    else
-      echo "⚠️  Neither usermod nor chsh found; set your login shell manually to $ZSH_BIN."
-    fi
-  fi
-else
-  echo "✅ Default shell is already configured to zsh ($USER_LOGIN_SHELL)."
-fi
-
-echo ""
-echo "✅ Linux setup complete! Restart your terminal or run: exec zsh"
+echo "✅ Linux setup complete! Run exec zsh -l now. Log out of your desktop and back in to refresh the session."

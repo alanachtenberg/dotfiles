@@ -1,4 +1,4 @@
-# Shell Shortcuts & Keybindings Reference
+# Shell Cheatsheet
 
 This document provides a quick reference for all interactive shortcuts, keybindings, and productivity aliases configured in these dotfiles.
 
@@ -108,6 +108,7 @@ Configured shell convenience aliases:
 | :------------------ | :---------------------- | :------------------------------------------------------- |
 | `l`                 | `eza --icons`           | Modern file listing with icons and color styling         |
 | `ll`                | `eza -la --icons --git` | Detailed list with hidden files, sizes, and Git status   |
+| `cheat`             | `bat`                   | Open this cheatsheet. Search with `/`, quit with `q`.    |
 
 ---
 
