@@ -220,7 +220,7 @@ if (( HEADLESS )); then
 else
   echo "🐧 Installing Linux apps & packages..."
 fi
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 PKG_MANAGER="$(detect_pkg_manager)"
 if [[ -z "$PKG_MANAGER" ]]; then

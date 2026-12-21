@@ -122,7 +122,7 @@ if (( HEADLESS )); then
 else
   echo "🐧 Setting up Linux environment..."
 fi
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 PKG_MANAGER="$(detect_pkg_manager)"
 if [[ -z "$PKG_MANAGER" ]]; then
@@ -170,8 +170,7 @@ fi
 pause_step "Step 4: Symlinking configuration files"
 
 # 4. Symlink configuration files
-chmod +x ./link-dotfiles.sh
-./link-dotfiles.sh ${SUBSCRIPT_ARGS[@]+"${SUBSCRIPT_ARGS[@]}"}
+./scripts/link-dotfiles.sh ${SUBSCRIPT_ARGS[@]+"${SUBSCRIPT_ARGS[@]}"}
 
 pause_step "Step 5: Installing default runtimes via mise"
 
@@ -186,10 +185,9 @@ fi
 pause_step "Step 6: Installing Linux apps & packages"
 
 # 6. Install Linux apps & packages (via dnf or apt)
-if [[ -f "./install-linux-apps.sh" ]]; then
+if [[ -f "./scripts/install-linux-apps.sh" ]]; then
   echo "📦 Installing Linux apps & packages via ${PKG_MANAGER}..."
-  chmod +x ./install-linux-apps.sh
-  ./install-linux-apps.sh ${SUBSCRIPT_ARGS[@]+"${SUBSCRIPT_ARGS[@]}"} || echo "⚠️  Some apps/packages could not be installed automatically; re-run ./install-linux-apps.sh manually if needed."
+  ./scripts/install-linux-apps.sh ${SUBSCRIPT_ARGS[@]+"${SUBSCRIPT_ARGS[@]}"} || echo "⚠️  Some apps/packages could not be installed automatically; re-run ./scripts/install-linux-apps.sh manually if needed."
 else
   echo "ℹ️  install-linux-apps.sh not found; skipping Linux apps & packages."
 fi

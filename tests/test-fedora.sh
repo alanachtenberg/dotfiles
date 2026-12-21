@@ -15,8 +15,8 @@ Verify the Linux install scripts inside a clean Fedora container.
 Modes:
   both      (default) Run headless install, verify, then run full install in the
             same container to verify upgrade & idempotency in one pass.
-  headless  Test ./install-linux-headless.sh --no-pause only.
-  full      Test ./install-linux.sh --no-pause only.
+  headless  Test ./install.sh --headless --no-pause only.
+  full      Test ./install.sh --no-pause only.
 
 Environment variables:
   FEDORA_IMAGE       Container image to test (default: fedora:45)
@@ -119,13 +119,13 @@ INNER_EOF
 
 if [[ "$MODE" == "headless" || "$MODE" == "both" ]]; then
   echo "--- Pass: headless install ---"
-  sudo -H -u testuser bash -lc "cd ~/dotfiles && NONINTERACTIVE=1 ./install-linux-headless.sh --no-pause"
+  sudo -H -u testuser bash -lc "cd ~/dotfiles && NONINTERACTIVE=1 ./install.sh --headless --no-pause"
   verify_state headless
 fi
 
 if [[ "$MODE" == "full" || "$MODE" == "both" ]]; then
   echo "--- Pass: full install ---"
-  sudo -H -u testuser bash -lc "cd ~/dotfiles && NONINTERACTIVE=1 ./install-linux.sh --no-pause"
+  sudo -H -u testuser bash -lc "cd ~/dotfiles && NONINTERACTIVE=1 ./install.sh --no-pause"
   verify_state full
 fi
 OUTER_EOF

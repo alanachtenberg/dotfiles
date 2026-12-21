@@ -15,46 +15,32 @@ Clean, automated configuration for macOS, Linux, and Dev Containers using **Home
 
 ## One-Command Setup
 
-> 🔄 **Idempotent Setup**: All installation scripts (`install-macos.sh`, `install-linux.sh`, `install-linux-headless.sh`, `install.sh`, and `link-dotfiles.sh`) are fully idempotent. Re-running them at any time safely updates packages, restows symlinks, and refreshes runtimes without duplicates or errors.
->
-> ⏱️ **Interactive Step Pauses**: Root installation scripts pause for 10 seconds before each subsequent step. You can press `Enter` to continue immediately, or press `Ctrl+C` to abort if an error or warning occurred in the previous step. Pass `--no-pause` (or set `PAUSE_TIMEOUT=0`) to run non-interactively without pauses.
+On a fresh Fedora, Debian/Ubuntu, or macOS machine, run this as your regular user with Bash, curl, and administrator access.
 
-Clone the repository to `~/dotfiles`:
 ```bash
-git clone https://github.com/<your-username>/dotfiles.git ~/dotfiles
-cd ~/dotfiles
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/alanachtenberg/dotfiles/main/install.sh)"
 ```
 
-### On macOS
-```bash
-chmod +x install-macos.sh
-./install-macos.sh
-```
-*Installs Homebrew (if needed), CLI tools & cross-platform casks via `Brewfile`, macOS-only GUI apps via `Brewfile.macos`, and links dotfiles.*
+For a headless Linux server, pass flags after the extra `--`.
 
-### On Linux (Fedora & Debian/Ubuntu)
-On a fresh Fedora install, make sure `git` is installed first (`sudo dnf install -y git`). Then:
 ```bash
-chmod +x install-linux.sh
-./install-linux.sh
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/alanachtenberg/dotfiles/main/install.sh)" -- --headless --no-pause
 ```
-*Auto-detects `dnf` (Fedora) or `apt` (Debian/Ubuntu) to install build dependencies, Homebrew, CLI tools via `Brewfile`, apps & Docker (`install-linux-apps.sh`), symlinks via Stow, and sets Zsh as the default shell. For manual setups (e.g. JetBrains Toolbox), see [MANUAL_INSTALLS_LINUX.md](MANUAL_INSTALLS_LINUX.md).*
 
-#### Headless / Remote Dev Server
-To skip desktop/GUI packages, fonts, and Ghostty config while keeping the CLI stack, AI CLIs, `mise`, and Docker:
-```bash
-chmod +x install-linux-headless.sh
-./install-linux-headless.sh
-```
-*Wraps `./install-linux.sh --headless` and forwards extra flags (e.g. `./install-linux-headless.sh --no-pause` for container init or automated provisioning).*
+The launcher installs Git if needed and clones `main` into `~/dotfiles` over HTTPS. No GitHub CLI or login is required. On macOS, finish installing Command Line Tools if prompted, then rerun the command. An existing checkout with a matching origin is used as-is, including local edits. Other directories are left untouched.
 
-### In Dev Containers / Codespaces
-GitHub Codespaces automatically runs `install.sh` upon container creation. To run manually:
-```bash
-chmod +x install.sh
-./install.sh
-```
-*Symlinks your dotfiles into `$HOME` via `link-dotfiles.sh` and runs `mise install` if available. (To strictly symlink configs without running tools, run `./link-dotfiles.sh`).*
+### Already in the checkout?
+
+Run **`./install.sh`** from the repository root. It selects Linux or macOS, installs dependencies and Homebrew packages, links your configuration, and installs mise runtimes. See [manual Linux setup](MANUAL_INSTALLS_LINUX.md) for additional apps.
+
+| Command | What it does |
+| --- | --- |
+| `./install.sh --headless` | Install Linux tools without desktop apps, fonts, or Ghostty links |
+| `./install.sh --devcontainer` | Link configs and run mise if available (automatic in Codespaces) |
+| `./install.sh --link-only` | Link configs with GNU Stow, optionally with `--headless` |
+| `./install.sh --no-pause` | Skip the ten-second pauses between steps. Package and sudo prompts may still appear. |
+
+The two lightweight modes require GNU Stow on PATH. Run `./install.sh --help` for options. Individual scripts under `scripts/` can also run directly.
 
 ---
 
@@ -86,4 +72,4 @@ To verify both the headless and full Linux install flows (plus idempotency) in a
 ```bash
 sudo ./tests/test-fedora.sh
 ```
-*Runs `./install-linux-headless.sh --no-pause`, asserts headless state, then runs `./install-linux.sh --no-pause` in the same container and asserts full desktop state. Pass `headless` or `full` to test a single mode, or set `FEDORA_IMAGE=fedora:46` / `CONTAINER_ENGINE=podman` to override defaults.*
+*Runs `./install.sh --headless --no-pause`, asserts headless state, then runs `./install.sh --no-pause` in the same container and asserts full desktop state. Pass `headless` or `full` to test a single mode, or set `FEDORA_IMAGE=fedora:46` / `CONTAINER_ENGINE=podman` to override defaults.*

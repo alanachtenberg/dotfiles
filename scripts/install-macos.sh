@@ -50,7 +50,7 @@ pause_step() {
 }
 
 echo "🍎 Setting up macOS environment..."
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 # 1. Ensure Homebrew is installed & loaded
 echo "🍺 Checking Homebrew..."
@@ -94,8 +94,7 @@ fi
 pause_step "Step 4: Symlinking configuration files"
 
 # 4. Symlink configuration files
-chmod +x ./link-dotfiles.sh
-./link-dotfiles.sh
+./scripts/link-dotfiles.sh
 
 pause_step "Step 5: Installing default runtimes via mise"
 

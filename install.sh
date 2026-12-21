@@ -1,69 +1,89 @@
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
 
-usage() {
-  cat <<EOF
-Usage: $(basename "$0") [OPTIONS]
+fail() { echo "$*" >&2; exit 1; }
 
-Symlink dotfiles and install mise runtimes (Dev Containers / Codespaces).
-
-Options:
-  --no-pause   Skip interactive pauses between steps (same as PAUSE_TIMEOUT=0)
-  -h, --help   Show this help message
-EOF
-}
-
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --no-pause)
-      PAUSE_TIMEOUT=0
-      shift
-      ;;
+mode=auto
+headless=false
+pause=true
+for arg in "$@"; do
+  case "$arg" in
+    --link-only|--devcontainer)
+      [[ "$mode" == auto ]] || fail "Choose one installation mode."
+      mode=$arg ;;
+    --headless) headless=true ;;
+    --no-pause) pause=false ;;
     -h|--help)
-      usage
-      exit 0
-      ;;
-    *)
-      echo "⚠️  Unknown option: $1" >&2
-      usage >&2
-      exit 1
-      ;;
+      cat <<'HELP'
+Usage: ./install.sh [--headless] [--devcontainer | --link-only] [--no-pause]
+
+By default, install for Linux or macOS. Codespaces defaults to --devcontainer.
+  --headless      Skip Linux desktop packages, fonts and Ghostty links
+  --devcontainer  Link dotfiles and run mise if available
+  --link-only     Only link dotfiles with GNU Stow
+  --no-pause      Skip pauses between installation steps
+HELP
+      exit 0 ;;
+    *) fail "Unknown option: $arg. Run ./install.sh --help." ;;
   esac
 done
 
-pause_step() {
-  local message="${1:-the next step}"
-  local timeout="${PAUSE_TIMEOUT:-10}"
-
-  if [[ "$timeout" -le 0 ]] || [[ -n "${CI:-}" ]]; then
-    return 0
-  fi
-
-  echo ""
-  echo "⏸️  Pausing ${timeout}s before ${message}. Press Enter to continue now, or Ctrl+C to cancel..."
-  if [ -t 0 ]; then
-    read -t "$timeout" || true
-  else
-    sleep "$timeout"
-  fi
-  echo ""
-}
-
-echo "🚀 Setting up dotfiles..."
-cd "$(dirname "$0")"
-
-# 1. Symlink dotfiles into $HOME
-chmod +x ./link-dotfiles.sh
-./link-dotfiles.sh
-
-pause_step "Step 2: Installing default runtimes via mise"
-
-# 2. Install default runtimes if mise is available in the environment
-if command -v mise &>/dev/null; then
-  echo "📦 Installing default runtimes via mise..."
-  mise install
-else
-  echo "ℹ️  mise is not installed or not in PATH; skipping runtime installation."
+os=$(uname -s)
+if [[ "$mode" == auto && "${CODESPACES:-}" == true ]]; then
+  mode=--devcontainer
+fi
+set --
+case "$mode" in
+  --link-only) script=link-dotfiles ;;
+  --devcontainer) script=install-devcontainer ;;
+  auto)
+    case "$os" in
+      Linux) script=install-linux ;;
+      Darwin) script=install-macos ;;
+      *) fail "Unsupported platform: $os" ;;
+    esac ;;
+esac
+if $headless; then
+  case "$script" in
+    install-linux|link-dotfiles) set -- --headless ;;
+    *) fail "--headless requires Linux installation or --link-only." ;;
+  esac
+fi
+if ! $pause && [[ "$script" != link-dotfiles ]]; then
+  set -- "$@" --no-pause
 fi
 
-echo "✅ Setup complete!"
+# A downloaded command (bash -c) has no source file. Keep stdin for prompts.
+if [[ -z "${BASH_SOURCE[0]:-}" ]]; then
+  repo=https://github.com/alanachtenberg/dotfiles.git
+  root="$HOME/dotfiles"
+  if ! command -v git >/dev/null || ! git --version >/dev/null 2>&1; then
+    if [[ "$os" == Darwin ]]; then
+      xcode-select --install || true
+      fail "Finish installing Apple's Command Line Tools, then rerun this command."
+    elif command -v dnf >/dev/null; then
+      sudo dnf install -y git
+    elif command -v apt-get >/dev/null; then
+      sudo apt-get update
+      sudo apt-get install -y git ca-certificates
+    else
+      fail "Install Git and rerun this command."
+    fi
+  fi
+  if [[ -e "$root" || -L "$root" ]]; then
+    [[ -d "$root/.git" ]] || fail "Refusing to overwrite $root."
+    case "$(git -C "$root" remote get-url origin)" in
+      "$repo" | "${repo%.git}" | git@github.com:alanachtenberg/dotfiles.git) ;;
+      *) fail "Unexpected Git origin in $root. Leaving it untouched." ;;
+    esac
+    echo "Using existing checkout at $root without updating it."
+  else
+    git clone --branch main "$repo" "$root"
+  fi
+else
+  root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+fi
+
+installer="$root/scripts/$script.sh"
+[[ -x "$installer" ]] || fail "Missing executable $installer. Check your dotfiles version."
+exec "$installer" "$@"

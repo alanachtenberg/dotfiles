@@ -38,7 +38,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 echo "🔗 Symlinking dotfiles into $HOME..."
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 # Folders to stow into $HOME
 folders=(git zsh starship lazygit nvim mise)
