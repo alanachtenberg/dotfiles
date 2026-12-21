@@ -5,7 +5,7 @@ brew "atuin"                   # SQLite-backed contextual shell history (Ctrl+R)
 brew "fzf"                     # General command-line fuzzy finder
 brew "mise"                    # Polyglot runtime manager (Node, Python, Java, Go, etc.)
 brew "starship"                # Cross-shell prompt
-brew "stow"                    # Symlink farm manager for dotfiles
+brew "stow" if OS.mac?         # Linux installs Stow via dnf or apt
 brew "zoxide"                  # Smarter cd command based on frecency
 brew "zsh-autosuggestions"     # Fish-like autosuggestions for Zsh
 brew "zsh-syntax-highlighting" # Fish-like syntax highlighting for Zsh
@@ -19,7 +19,7 @@ brew "eza"                     # Modern ls replacement with git status & tree vi
 brew "fd"                      # Fast, user-friendly find alternative
 brew "jq"                      # Lightweight command-line JSON processor
 brew "ripgrep"                 # Extremely fast recursive regex search (grep)
-brew "tldr"                    # Simplified, practical alternative to man pages
+brew "tlrc"                    # Official Rust tldr client (provides tldr command)
 
 # ==============================================================================
 # Git & Version Control

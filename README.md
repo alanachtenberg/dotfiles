@@ -1,67 +1,47 @@
-# Cross-Platform Dotfiles (macOS, Linux & Dev Containers)
+# Install dotfiles
 
-Clean, automated configuration for macOS, Linux, and Dev Containers using **Homebrew**, **GNU Stow**, and **Zsh**.
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/alanachtenberg/dotfiles/main/install.sh)"
+```
 
-## Included Tools & Stack
-- **Shell**: Zsh + [Starship](https://starship.rs/) prompt + [Atuin](https://atuin.sh/) (history) + [Zoxide](https://github.com/ajeetdsouza/zoxide) (smart jump) + [Fzf](https://github.com/junegunn/fzf)
-- **Zsh Plugins**: `zsh-autosuggestions` & `zsh-syntax-highlighting`
-- **Modern CLI**: `bat`, `eza`, `fd`, `ripgrep`, `dust`, `jq`, `tldr`
-- **Git**: `gh`, `lazygit`, `git-delta`
-- **Workflow & Environment**: `mise` (polyglot runtimes: Node.js LTS, pnpm, Python), `btop` (monitoring), `lazydocker`, `micro`, `neovim`, `stow`
+For a headless Linux server, pass flags after the extra `--`.
 
-> 💡 *For keybindings, fuzzy search shortcuts, and aliases, see **[SHORTCUTS.md](SHORTCUTS.md)**.*
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/alanachtenberg/dotfiles/main/install.sh)" -- --headless --no-pause
+```
+
+The launcher installs Git if needed and clones `main` into `~/dotfiles` over HTTPS. No GitHub CLI or login is required. On macOS, finish installing Command Line Tools if prompted, then rerun the command. An existing checkout with a matching origin is used as-is, including local edits. Other directories are left untouched.
+
+> **After installing on Fedora**, a full system reboot may be required for the new default shell to take effect. If new terminals still open Bash or lack Homebrew or Starship, reboot the machine. To start Zsh in the current terminal immediately, run `exec zsh -l`.
+
+## Install from an existing checkout
+
+Run **`./install.sh`** from the repository root. It selects Linux or macOS, installs dependencies and Homebrew packages, links your configuration, and installs mise runtimes.
+
+| Command | What it does |
+| --- | --- |
+| `./install.sh --headless` | Install Linux tools without desktop apps, fonts, or Ghostty links |
+| `./install.sh --skip-docker` | Skip Docker setup and LazyDocker on Linux or macOS. Combine with `--headless` on Linux. |
+| `./install.sh --devcontainer` | Link configs and run mise if available (automatic in Codespaces) |
+| `./install.sh --link-only` | Link configs with GNU Stow, optionally with `--headless` |
+| `./install.sh --no-pause` | Skip the ten-second pauses between steps. Package and sudo prompts may still appear. |
+| `./install.sh -h` | Show all options and examples |
+
+`--devcontainer` and `--link-only` require GNU Stow on PATH and skip Homebrew.
 
 ---
 
-## One-Command Setup
+## Machine-specific packages
 
-> 🔄 **Idempotent Setup**: All installation scripts (`install-macos.sh`, `install-linux.sh`, `install.sh`, and `link-dotfiles.sh`) are fully idempotent. Re-running them at any time safely updates packages, restows symlinks, and refreshes runtimes without duplicates or errors.
->
-> ⏱️ **Interactive Step Pauses**: Root installation scripts pause for 15 seconds before each subsequent step. You can press `Enter` to continue immediately, or press `Ctrl+C` to abort if an error or warning occurred in the previous step. To run non-interactively without pauses, set `PAUSE_TIMEOUT=0`.
+To install extra packages on this machine, add them to `~/.Brewfile.local`.
 
-Clone the repository to `~/dotfiles`:
-```bash
-git clone https://github.com/<your-username>/dotfiles.git ~/dotfiles
-cd ~/dotfiles
+```ruby
+brew "glow"
 ```
 
-### On macOS
-```bash
-chmod +x install-macos.sh
-./install-macos.sh
-```
-*Installs Homebrew (if needed), CLI tools & cross-platform casks via `Brewfile`, macOS-only GUI apps via `Brewfile.macos`, and links dotfiles.*
+Linux and macOS run this file after the shared and platform Brewfiles, including on headless Linux. The Docker and font exclusions still apply.
 
-### On Linux
-```bash
-chmod +x install-linux.sh
-./install-linux.sh
-```
-*Installs build dependencies via `apt`, Homebrew, CLI tools via `Brewfile`, Linux application equivalents via `apt` (`install-linux-apps.sh`), links dotfiles, and sets Zsh as default shell. For manual AppImage/snap setups (e.g. JetBrains Toolbox), see [MANUAL_INSTALLS_LINUX.md](MANUAL_INSTALLS_LINUX.md).*
+## Existing configuration files
 
-### In Dev Containers / Codespaces
-GitHub Codespaces automatically runs `install.sh` upon container creation. To run manually:
-```bash
-chmod +x install.sh
-./install.sh
-```
-*Symlinks your dotfiles into `$HOME` via `link-dotfiles.sh` and runs `mise install` if available. (To strictly symlink configs without running tools, run `./link-dotfiles.sh`).*
-
----
-
-## Private / Work Secrets & Identity
-
-Do not commit corporate credentials, private API keys, or personal emails to this public repo.
-
-### 1. Shell Secrets (`~/.zshrc.local`)
-Keep all private tokens, API keys, and corporate paths in `~/.zshrc.local`. It is automatically sourced by `~/.zshrc` and excluded from Git.
-
-### 2. Git Identity (`~/.gitconfig.local`)
-To set your name and email on each machine without committing it to the repo:
-```gitconfig
-# ~/.gitconfig.local
-[user]
-  name = Your Name
-  email = your.email@example.com
-```
-This file is automatically included by `~/.gitconfig` and ignored globally.
+- `~/.zshrc` — The installer backs up unique content to `~/.zshrc.backup.*` before linking. Move settings you want to keep into `~/.zshrc.local`.
+- `~/.gitconfig` — The installer moves the file to `~/.gitconfig.local` so your settings stay active. If that file already exists, merge any settings you need from `~/.gitconfig.backup.*`.

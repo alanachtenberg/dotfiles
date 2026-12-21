@@ -1,9 +1,44 @@
 #!/usr/bin/env bash
 set -e
 
+usage() {
+  cat <<EOF
+Usage: $(basename "$0") [OPTIONS]
+
+Set up macOS environment via Homebrew and GNU Stow.
+
+Also installs packages from ~/.Brewfile.local if present.
+
+Options:
+  --skip-docker  Skip Docker installation and configuration
+  --no-pause   Skip interactive pauses between steps (same as PAUSE_TIMEOUT=0)
+  -h, --help   Show this help message
+EOF
+}
+
+SKIP_DOCKER=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --skip-docker) SKIP_DOCKER=1; shift ;;
+    --no-pause)
+      PAUSE_TIMEOUT=0
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "⚠️  Unknown option: $1" >&2
+      usage >&2
+      exit 1
+      ;;
+  esac
+done
+
 pause_step() {
   local message="${1:-the next step}"
-  local timeout="${PAUSE_TIMEOUT:-15}"
+  local timeout="${PAUSE_TIMEOUT:-10}"
 
   if [[ "$timeout" -le 0 ]] || [[ -n "${CI:-}" ]]; then
     return 0
@@ -20,7 +55,7 @@ pause_step() {
 }
 
 echo "🍎 Setting up macOS environment..."
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 # 1. Ensure Homebrew is installed & loaded
 echo "🍺 Checking Homebrew..."
@@ -48,24 +83,13 @@ fi
 pause_step "Step 2: CLI tools installation via Brewfile"
 
 # 2. Install all CLI tools via Homebrew
-echo "📦 Running brew bundle for CLI tools..."
-brew bundle --file="./Brewfile"
-
-pause_step "Step 3: macOS applications via Brewfile.macos"
-
-# 3. Install macOS-only GUI applications and casks
-if [[ -f "./Brewfile.macos" ]]; then
-  echo "🖥️  Running brew bundle for macOS applications..."
-  brew bundle --file="./Brewfile.macos"
-else
-  echo "ℹ️  Brewfile.macos not found; skipping macOS applications."
-fi
+source ./scripts/lib/brew-bundle.sh
+install_brew_bundles macos "$SKIP_DOCKER" 0 pause_step
 
 pause_step "Step 4: Symlinking configuration files"
 
 # 4. Symlink configuration files
-chmod +x ./link-dotfiles.sh
-./link-dotfiles.sh
+./scripts/link-dotfiles.sh
 
 pause_step "Step 5: Installing default runtimes via mise"
 

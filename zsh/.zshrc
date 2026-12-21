@@ -22,22 +22,26 @@ fi
 # Brew-Installed Zsh Plugins (Fish-like experience)
 # ==============================================================================
 if command -v brew &>/dev/null; then
-  BREW_PREFIX="$(brew --prefix)"
+  BREW_PREFIX="${HOMEBREW_PREFIX:-$(brew --prefix)}"
+  typeset -U fpath
+  fpath=("$BREW_PREFIX/share/zsh/site-functions" $fpath)
 
   # Autosuggestions (ghost text as you type; hit Right-Arrow to complete)
   if [[ -f "$BREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then
     source "$BREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
   fi
 
-  # Syntax Highlighting (valid commands green, typos red) - MUST be sourced last
-  if [[ -f "$BREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]]; then
-    source "$BREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
-  fi
 fi
 
 # ==============================================================================
 # Interactive Tool Initializations
 # ==============================================================================
+# Register completions before fzf wraps the Tab widget.
+if (( ! $+functions[compdef] )); then
+  autoload -Uz compinit
+  compinit
+fi
+
 command -v starship &>/dev/null && eval "$(starship init zsh)"
 command -v zoxide   &>/dev/null && eval "$(zoxide init zsh)"
 # Fzf provides Ctrl+T (files), Alt+C (cd), and tab completion; Atuin loads after so Atuin owns Ctrl+R
@@ -50,6 +54,7 @@ command -v mise     &>/dev/null && eval "$(mise activate zsh)"
 # ==============================================================================
 alias l="eza --icons"
 alias ll="eza -la --icons --git"
+alias cheat='bat --style=plain --paging=always "$HOME/CHEATSHEET.md"'
 
 # Intentionally left unaliased to maintain broad script, pipeline, and AI agent compatibility:
 # alias cat="bat"
@@ -64,3 +69,8 @@ if [[ -f "$HOME/.zshrc.local" ]]; then
 fi
 
 if command -v wt >/dev/null 2>&1; then eval "$(command wt config shell init zsh)"; fi
+
+# Load after all other widgets and key bindings.
+if [[ -n "${BREW_PREFIX:-}" && -f "$BREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]]; then
+  source "$BREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+fi
