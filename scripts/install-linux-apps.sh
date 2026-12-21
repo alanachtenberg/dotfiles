@@ -52,56 +52,6 @@ detect_pkg_manager() {
   fi
 }
 
-install_ghostty_fedora() {
-  if command -v ghostty &>/dev/null; then
-    echo "✅ Ghostty is already installed."
-    return 0
-  fi
-
-  if dnf list --available ghostty &>/dev/null; then
-    echo "📦 Installing Ghostty via dnf..."
-    sudo dnf install -y ghostty || return 1
-    return 0
-  fi
-
-  if ! dnf copr --help &>/dev/null; then
-    echo "📦 Installing dnf5 COPR plugin..."
-    sudo dnf install -y 'dnf5-command(copr)' || return 1
-  fi
-
-  local enabled_repos
-  enabled_repos="$(dnf repo list --enabled 2>/dev/null || true)"
-  if ! grep -qE "scottames[:/-]ghostty" <<< "$enabled_repos"; then
-    echo "📦 Enabling Ghostty COPR repository (scottames/ghostty)..."
-    sudo dnf copr enable -y scottames/ghostty || return 1
-  fi
-
-  echo "📦 Installing Ghostty via dnf..."
-  sudo dnf install -y ghostty || echo "ℹ️  Could not install Ghostty via COPR. See MANUAL_INSTALLS_LINUX.md for alternative install methods."
-}
-
-install_ghostty_debian() {
-  echo "🔄 Updating apt package list..."
-  sudo apt-get update || return 1
-
-  if command -v ghostty &>/dev/null; then
-    echo "✅ Ghostty is already installed."
-  elif apt-cache show ghostty &>/dev/null; then
-    echo "📦 Installing Ghostty via apt..."
-    sudo apt-get install -y ghostty || return 1
-  elif [[ "$docker_distro" == ubuntu ]] && command -v add-apt-repository &>/dev/null; then
-    if ! grep -q -s -r "mkasberg/ghostty-ubuntu" /etc/apt/sources.list* 2>/dev/null; then
-      echo "📦 Adding Ghostty community PPA..."
-      sudo add-apt-repository -y ppa:mkasberg/ghostty-ubuntu || true
-      sudo apt-get update || true
-    fi
-    echo "📦 Installing Ghostty via apt..."
-    sudo apt-get install -y ghostty || echo "ℹ️  Could not install Ghostty via PPA. See MANUAL_INSTALLS_LINUX.md for alternative install methods."
-  else
-    echo "ℹ️  Ghostty is not available in standard apt repos. See MANUAL_INSTALLS_LINUX.md to install via snap or binary."
-  fi
-}
-
 configure_docker_linux() {
   if [[ -d /run/systemd/system ]] && command -v systemctl &>/dev/null && systemctl list-unit-files docker.service &>/dev/null; then
     if ! systemctl is-active --quiet docker; then
@@ -122,67 +72,6 @@ configure_docker_linux() {
   fi
 }
 
-install_docker_fedora() {
-  if command -v docker &>/dev/null && docker compose version &>/dev/null; then
-    echo "✅ Docker is already installed."
-  else
-    if ! dnf config-manager --help &>/dev/null; then
-      echo "📦 Installing dnf5 config-manager plugin..."
-      sudo dnf install -y 'dnf5-command(config-manager)'
-    fi
-
-    local enabled_repos
-    enabled_repos="$(dnf repo list --enabled 2>/dev/null || true)"
-    if ! grep -q "docker-ce-stable" <<< "$enabled_repos"; then
-      echo "📦 Adding Docker repo..."
-      sudo dnf config-manager addrepo --overwrite --from-repofile=https://download.docker.com/linux/fedora/docker-ce.repo
-    fi
-
-    echo "📦 Installing Docker via dnf..."
-    sudo dnf install -y \
-      docker-ce \
-      docker-ce-cli \
-      containerd.io \
-      docker-buildx-plugin \
-      docker-compose-plugin || {
-        local status=$?
-        echo "Docker installation failed. Check the DNF error above and Fedora release support at https://docs.docker.com/engine/install/fedora/" >&2
-        return "$status"
-      }
-  fi
-
-  configure_docker_linux
-}
-
-install_docker_debian() {
-  if command -v docker &>/dev/null && docker compose version &>/dev/null; then
-    echo "✅ Docker is already installed."
-  else
-    sudo apt-get update
-    sudo apt-get install -y ca-certificates curl
-
-    if [[ ! -f "/etc/apt/keyrings/docker.asc" ]]; then
-      echo "📦 Adding Docker GPG key..."
-      sudo install -m 0755 -d /etc/apt/keyrings
-      sudo curl -fsSL "https://download.docker.com/linux/${docker_distro}/gpg" -o /etc/apt/keyrings/docker.asc
-      sudo chmod a+r /etc/apt/keyrings/docker.asc
-    fi
-
-    sync_docker_source create
-    sudo apt-get update
-
-    echo "📦 Installing Docker via apt..."
-    sudo apt-get install -y \
-      docker-ce \
-      docker-ce-cli \
-      containerd.io \
-      docker-buildx-plugin \
-      docker-compose-plugin
-  fi
-
-  configure_docker_linux
-}
-
 parse_args "$@"
 
 if (( HEADLESS )); then
@@ -198,10 +87,16 @@ if [[ -z "$PKG_MANAGER" ]]; then
   exit 1
 fi
 
-if [[ "$PKG_MANAGER" == apt ]]; then
-  source ./scripts/docker-apt.sh
-  docker_apt_release
-  if (( ! SKIP_DOCKER )); then sync_docker_source refresh; fi
+if [[ "$PKG_MANAGER" == dnf ]]; then
+  source ./scripts/lib/fedora.sh
+else
+  source ./scripts/lib/debian.sh
+  release=$(apt_release)
+  read -r distro suite <<< "$release"
+  if (( ! SKIP_DOCKER )); then
+    source ./scripts/lib/docker-apt.sh
+    sync_docker_source refresh "$distro" "$suite"
+  fi
 fi
 
 # ==============================================================================
@@ -215,7 +110,7 @@ else
       install_ghostty_fedora || echo "⚠️  Ghostty setup failed. Continuing." >&2
       ;;
     apt)
-      install_ghostty_debian || echo "⚠️  Ghostty setup failed. Continuing." >&2
+      install_ghostty_debian "$distro" || echo "⚠️  Ghostty setup failed. Continuing." >&2
       ;;
   esac
 fi
@@ -225,10 +120,15 @@ fi
 # ==============================================================================
 if (( SKIP_DOCKER )); then
   echo "Skipping Docker installation and configuration."
-elif [[ "$PKG_MANAGER" == dnf ]]; then
-  install_docker_fedora
 else
-  install_docker_debian
+  if command -v docker &>/dev/null && docker compose version &>/dev/null; then
+    echo "✅ Docker is already installed."
+  elif [[ "$PKG_MANAGER" == dnf ]]; then
+    install_docker_fedora
+  else
+    install_docker_debian "$distro" "$suite"
+  fi
+  configure_docker_linux
 fi
 
 # ==============================================================================

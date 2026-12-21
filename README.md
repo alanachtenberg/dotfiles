@@ -12,6 +12,8 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/alanachtenberg/dotfiles/
 
 The launcher installs Git if needed and clones `main` into `~/dotfiles` over HTTPS. No GitHub CLI or login is required. On macOS, finish installing Command Line Tools if prompted, then rerun the command. An existing checkout with a matching origin is used as-is, including local edits. Other directories are left untouched.
 
+> **After installing on Fedora**, a full system reboot may be required for the new default shell to take effect. If new terminals still open Bash or lack Homebrew or Starship, reboot the machine. To start Zsh in the current terminal immediately, run `exec zsh -l`.
+
 ## Install from an existing checkout
 
 Run **`./install.sh`** from the repository root. It selects Linux or macOS, installs dependencies and Homebrew packages, links your configuration, and installs mise runtimes.

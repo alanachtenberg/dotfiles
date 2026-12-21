@@ -83,8 +83,8 @@ fi
 pause_step "Step 2: CLI tools installation via Brewfile"
 
 # 2. Install all CLI tools via Homebrew
-source ./scripts/brew-bundle.sh
-install_brew_bundles macos
+source ./scripts/lib/brew-bundle.sh
+install_brew_bundles macos "$SKIP_DOCKER" 0 pause_step
 
 pause_step "Step 4: Symlinking configuration files"
 

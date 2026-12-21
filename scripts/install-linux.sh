@@ -77,52 +77,6 @@ detect_pkg_manager() {
   fi
 }
 
-install_fedora_deps() {
-  echo "📦 Installing system dependencies via dnf (Fedora)..."
-  sudo dnf group install -y development-tools c-development
-
-  local pkgs=(
-    procps-ng
-    curl
-    file
-    git
-    zsh
-    stow
-    unzip
-    dnf5-plugins
-  )
-  if (( ! HEADLESS )); then
-    pkgs+=(wl-clipboard fontconfig)
-  fi
-  sudo dnf install -y "${pkgs[@]}"
-}
-
-install_debian_deps() {
-  echo "📦 Installing system dependencies via apt (Debian/Ubuntu)..."
-  if (( ! SKIP_DOCKER )); then
-    source ./scripts/docker-apt.sh
-    docker_apt_release
-    sync_docker_source refresh
-  fi
-  sudo apt-get update
-
-  local pkgs=(
-    build-essential
-    ca-certificates
-    procps
-    curl
-    file
-    git
-    zsh
-    stow
-    unzip
-  )
-  if (( ! HEADLESS )); then
-    pkgs+=(fontconfig)
-  fi
-  sudo apt-get install -y "${pkgs[@]}"
-}
-
 parse_args "$@"
 
 SUBSCRIPT_ARGS=()
@@ -143,10 +97,18 @@ fi
 # 1. Install system prerequisites for Linuxbrew, Zsh & Stow
 case "$PKG_MANAGER" in
   dnf)
-    install_fedora_deps
+    source ./scripts/lib/fedora.sh
+    install_fedora_deps "$HEADLESS"
     ;;
   apt)
-    install_debian_deps
+    source ./scripts/lib/debian.sh
+    if (( ! SKIP_DOCKER )); then
+      source ./scripts/lib/docker-apt.sh
+      release=$(apt_release)
+      read -r distro suite <<< "$release"
+      sync_docker_source refresh "$distro" "$suite"
+    fi
+    install_debian_deps "$HEADLESS"
     ;;
 esac
 
@@ -169,8 +131,8 @@ fi
 pause_step "Step 3: Running brew bundle"
 
 # 3. Install packages via Homebrew bundle
-source ./scripts/brew-bundle.sh
-install_brew_bundles linux
+source ./scripts/lib/brew-bundle.sh
+install_brew_bundles linux "$SKIP_DOCKER" "$HEADLESS"
 
 pause_step "Step 4: Symlinking configuration files"
 
@@ -219,4 +181,5 @@ echo "📦 Installing Linux apps & packages via ${PKG_MANAGER}..."
 if (( SKIP_DOCKER )); then SUBSCRIPT_ARGS+=(--skip-docker); fi
 ./scripts/install-linux-apps.sh ${SUBSCRIPT_ARGS[@]+"${SUBSCRIPT_ARGS[@]}"}
 
-echo "✅ Linux setup complete! Run exec zsh -l now. Log out of your desktop and back in to refresh the session."
+echo "✅ Linux setup complete! Run exec zsh -l to start Zsh in this terminal."
+echo "Log out and back in to refresh your session. On Fedora, a full reboot may be required for new terminals to use Zsh."
