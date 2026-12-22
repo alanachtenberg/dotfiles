@@ -51,12 +51,15 @@ mkdir -p "$HOME/.config"
 
 target="$HOME/.gitconfig"
 saved=""
-rc="$HOME/.zshrc"
-staged=""
+staged=()
 restore_configs() {
-  if [[ -n "$staged" && -f "$staged" && ! -e "$rc" && ! -L "$rc" ]]; then
-    mv "$staged" "$rc"
-  fi
+  local backup rc
+  for backup in ${staged[@]+"${staged[@]}"}; do
+    rc="${backup%.backup.*}"
+    if [[ ! -e "$rc" && ! -L "$rc" ]]; then
+      mv "$backup" "$rc"
+    fi
+  done
   if [[ -n "$saved" && ! -e "$target" && ! -L "$target" ]]; then
     mv "$saved" "$target"
     echo "Restored $target" >&2
@@ -65,10 +68,13 @@ restore_configs() {
 trap restore_configs EXIT
 
 # Stage regular files until Stow succeeds. Never source an old startup file automatically.
-if [[ -f "$rc" && ! -L "$rc" ]]; then
-  staged=$(mktemp "$HOME/.zshrc.backup.XXXXXXXX")
-  mv "$rc" "$staged"
-fi
+for rc in "$HOME/.zshrc" "$HOME/.zshenv"; do
+  if [[ -f "$rc" && ! -L "$rc" ]]; then
+    backup=$(mktemp "$rc.backup.XXXXXXXX")
+    mv "$rc" "$backup"
+    staged+=("$backup")
+  fi
+done
 
 # Keep machine settings outside the checkout. Git includes this file last.
 if [[ -f "$target" && ! -L "$target" ]]; then
@@ -85,18 +91,20 @@ fi
 stow --no-folding -v -R -t "$HOME" "${folders[@]}"
 trap - EXIT
 
-if [[ -n "$staged" ]]; then
-  for existing in zsh/.zshrc "$HOME/.zshrc.local" "$HOME"/.zshrc.backup.*; do
-    [[ -f "$existing" && ! -L "$existing" && "$existing" != "$staged" ]] || continue
-    if cmp -s "$staged" "$existing"; then
-      rm "$staged"
-      staged=""
+for backup in ${staged[@]+"${staged[@]}"}; do
+  name="${backup##*/}"
+  name="${name%.backup.*}"
+  for existing in "zsh/$name" "$HOME/$name.local" "$HOME/$name".backup.*; do
+    [[ -f "$existing" && ! -L "$existing" && "$existing" != "$backup" ]] || continue
+    if cmp -s "$backup" "$existing"; then
+      rm "$backup"
+      backup=""
       break
     fi
   done
-  if [[ -n "$staged" ]]; then
-    echo "Saved your previous .zshrc at $staged. Merge any settings you want into ~/.zshrc.local."
+  if [[ -n "$backup" ]]; then
+    echo "Saved your previous $name at $backup. Merge any settings you want into ~/$name.local."
   fi
-fi
+done
 
 echo "✅ Dotfiles linked successfully!"

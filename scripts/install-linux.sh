@@ -11,6 +11,7 @@ Also installs packages from ~/.Brewfile.local if present.
 
 Options:
   --skip-docker  Skip Docker installation and configuration
+  --tailscale  Install Tailscale without signing in
   --headless   Skip desktop/GUI packages, fonts, and Ghostty config
   --no-pause   Skip interactive pauses between steps (same as PAUSE_TIMEOUT=0)
   -h, --help   Show this help message
@@ -18,6 +19,7 @@ EOF
 }
 
 SKIP_DOCKER=0
+TAILSCALE=0
 HEADLESS="${HEADLESS:-0}"
 case "$HEADLESS" in
   1|true|TRUE|yes|YES) HEADLESS=1 ;;
@@ -28,6 +30,7 @@ parse_args() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --skip-docker) SKIP_DOCKER=1; shift ;;
+      --tailscale) TAILSCALE=1; shift ;;
       --headless)
         HEADLESS=1
         shift
@@ -180,6 +183,10 @@ pause_step "Step 7: Installing Linux apps & packages"
 echo "📦 Installing Linux apps & packages via ${PKG_MANAGER}..."
 if (( SKIP_DOCKER )); then SUBSCRIPT_ARGS+=(--skip-docker); fi
 ./scripts/install-linux-apps.sh ${SUBSCRIPT_ARGS[@]+"${SUBSCRIPT_ARGS[@]}"}
+
+source ./scripts/lib/remote-tools.sh
+install_herdr_core
+if (( TAILSCALE )); then install_tailscale; fi
 
 echo "✅ Linux setup complete! Run exec zsh -l to start Zsh in this terminal."
 echo "Log out and back in to refresh your session. On Fedora, a full reboot may be required for new terminals to use Zsh."

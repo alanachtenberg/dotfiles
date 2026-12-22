@@ -44,3 +44,11 @@ sudo snap install ghostty --classic
 
 #### Option C: Official Releases
 Consult the [Ghostty Installation Documentation](https://ghostty.org/docs/install) for distribution packages and build instructions.
+
+---
+
+## 3. Remote access
+
+Linux installs include [Herdr Core](https://herdr.dev/core/) (`hc`). To enable [Tailscale SSH](https://tailscale.com/kb/1193/tailscale-ssh), install with `--tailscale` and run `sudo tailscale up --ssh`.
+
+For local Windows access to WSL, configure OpenSSH in WSL with `Port 2222` and `ListenAddress 127.0.0.1`. Connect from Windows using `ssh -p 2222 <linux-user>@127.0.0.1`.

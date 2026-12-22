@@ -70,6 +70,7 @@ verify_state() {
 set -euo pipefail
 # Test startup before loading Brew in the verification process.
 cd "$HOME"
+env -i HOME="$HOME" PATH=/usr/bin:/bin zsh -c 'hc --version && herdr-core --version && command -v herdr'
 for flags in -ic -lic; do
   env -i HOME="$HOME" USER="$(id -un)" PATH=/usr/bin:/bin TERM=xterm SHELL=/bin/bash zsh "$flags" '
     command -v brew && command -v starship &&
