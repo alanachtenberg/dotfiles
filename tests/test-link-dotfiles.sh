@@ -19,6 +19,7 @@ mkdir "$HOME"
 echo '# original' > "$HOME/.gitconfig"
 echo '# local' > "$HOME/.gitconfig.local"
 echo '# custom' > "$HOME/.zshrc"
+echo "# environment" > "$HOME/.zshenv"
 echo '# local shell' > "$HOME/.zshrc.local"
 mkdir "$HOME/.config"
 touch "$HOME/.config/starship.toml"
@@ -28,6 +29,7 @@ if ./install.sh --link-only; then
 fi
 grep -Fx '# original' "$HOME/.gitconfig"
 grep -Fx '# custom' "$HOME/.zshrc"
+grep -Fx "# environment" "$HOME/.zshenv"
 mv "$HOME/.config/starship.toml" "$HOME/starship.saved"
 ./install.sh --link-only
 [[ -L "$HOME/.gitconfig" ]]
@@ -36,11 +38,16 @@ grep -Fx '# local' "$HOME/.gitconfig.local"
 
 [[ -L "$HOME/.zshrc" ]]
 grep -Fx '# custom' "$HOME"/.zshrc.backup.*
+grep -Fx "# environment" "$HOME"/.zshenv.backup.*
 grep -Fx '# local shell' "$HOME/.zshrc.local"
 unlink "$HOME/.zshrc"
+unlink "$HOME/.zshenv"
 echo '# custom' > "$HOME/.zshrc"
+echo "# environment" > "$HOME/.zshenv"
 ./install.sh --link-only
 ./install.sh --link-only
+env_backups=("$HOME"/.zshenv.backup.*)
+[[ ${#env_backups[@]} == 1 && "$HOME/.zshenv" -ef zsh/.zshenv ]]
 backups=("$HOME"/.zshrc.backup.*)
 [[ ${#backups[@]} == 1 && -L "$HOME/.zshrc" ]]
 

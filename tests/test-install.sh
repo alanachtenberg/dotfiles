@@ -42,3 +42,7 @@ cd "$scratch/source"
 [[ $(./install.sh --headless --skip-docker --no-pause) == 'install-linux.sh --headless --skip-docker --no-pause' ]]
 [[ $(OS_TEST=Darwin ./install.sh --skip-docker) == 'install-macos.sh --skip-docker' ]]
 if ./install.sh --link-only --skip-docker; then exit 1; fi
+[[ $(./install.sh --headless --tailscale --skip-docker --no-pause) == 'install-linux.sh --headless --skip-docker --tailscale --no-pause' ]]
+if OS_TEST=Darwin ./install.sh --tailscale; then exit 1; fi
+if ./install.sh --link-only --tailscale; then exit 1; fi
+if CODESPACES=true ./install.sh --tailscale; then exit 1; fi

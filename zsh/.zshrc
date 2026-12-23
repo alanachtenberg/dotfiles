@@ -10,13 +10,8 @@ elif [[ -f "/usr/local/bin/brew" ]]; then
   eval "$(/usr/local/bin/brew shellenv)"
 fi
 
-# Ensure unique entries in PATH when .zshrc is reloaded
-typeset -U path PATH
-
-# Ensure user local binaries are on PATH
-if [[ -d "$HOME/.local/bin" ]]; then
-  export PATH="$HOME/.local/bin:$PATH"
-fi
+# Keep local tools ahead of Homebrew after brew shellenv.
+path=("$HOME/.local/bin" $path)
 
 # ==============================================================================
 # Brew-Installed Zsh Plugins (Fish-like experience)

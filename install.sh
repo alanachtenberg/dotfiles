@@ -7,6 +7,7 @@ mode=auto
 headless=false
 pause=true
 skip_docker=false
+tailscale=false
 for arg in "$@"; do
   case "$arg" in
     --link-only|--devcontainer)
@@ -14,6 +15,7 @@ for arg in "$@"; do
       mode=$arg ;;
     --headless) headless=true ;;
     --skip-docker) skip_docker=true ;;
+    --tailscale) tailscale=true ;;
     --no-pause) pause=false ;;
     -h|--help)
       cat <<'HELP'
@@ -32,6 +34,7 @@ Options:
   --skip-docker   Skip Docker Engine or Desktop, Compose, Buildx and LazyDocker.
                   Leave existing Docker installs and group membership alone.
                   Only applies to Linux and macOS package installs.
+  --tailscale     Install Tailscale on Linux. Sign in separately.
   --no-pause      Skip timed pauses. Other prompts may still appear.
   -h, --help      Show this help and exit.
 
@@ -74,6 +77,10 @@ if $skip_docker; then
     install-linux|install-macos) set -- "$@" --skip-docker ;;
     *) fail "--skip-docker is unnecessary with --link-only or --devcontainer. Omit it." ;;
   esac
+fi
+if $tailscale; then
+  [[ "$script" == install-linux ]] || fail "--tailscale requires a Linux package install."
+  set -- "$@" --tailscale
 fi
 if ! $pause && [[ "$script" != link-dotfiles ]]; then
   set -- "$@" --no-pause
