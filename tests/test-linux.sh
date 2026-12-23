@@ -106,7 +106,7 @@ for path in ~/.zshrc ~/CHEATSHEET.md ~/.gitconfig ~/.config/starship.toml ~/.con
 done
 
 CASKS="$(brew list --cask)"
-for cask in antigravity-cli claude-code@latest; do
+for cask in antigravity-cli claude-code@latest codex; do
   if ! grep -qx "$cask" <<< "$CASKS"; then
     echo "FAIL: missing cask '$cask'" >&2
     exit 1

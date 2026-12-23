@@ -50,5 +50,6 @@ brew "neovim"                  # Extensible modal text editor
 cask "font-jetbrains-mono-nerd-font" # Developer font with glyphs/icons
 cask "antigravity-cli"               # Terminal interface for Antigravity agents
 cask "claude-code@latest"            # Terminal-based AI coding assistant
+cask "codex"                         # OpenAI's terminal-based AI coding agent
 
 
