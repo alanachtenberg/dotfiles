@@ -55,6 +55,13 @@ alias cheat='bat --style=plain --paging=always "$HOME/CHEATSHEET.md"'
 # alias cat="bat"
 # alias ls="eza"
 
+# Paste from Wayland clipboard on Ctrl+V
+if command -v wl-paste &>/dev/null; then
+  paste-clipboard() { LBUFFER+=$(wl-paste --no-newline 2>/dev/null); }
+  zle -N paste-clipboard
+  bindkey '^V' paste-clipboard
+fi
+
 # ==============================================================================
 # Machine-Local Overrides (Work tokens, private secrets, custom paths)
 # This file is gitignored so your public dotfiles repo stays clean and safe.
